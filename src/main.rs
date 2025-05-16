@@ -13,9 +13,12 @@ use embassy_time::{Duration, Timer};
 use {defmt_rtt as _, panic_probe as _};
 use embassy_rp::gpio::{Output, Level};
 
+use core::cell::RefCell;
 
 // Use the logging macros provided by defmt.
 use defmt::*;
+
+use embassy_rp::gpio::{Input, Pull};  // for KEYPAD
 
 // Import interrupts definition module
 mod irqs;
@@ -23,12 +26,99 @@ mod irqs;
 use embassy_rp::pwm::{Config as PwmConfig, Pwm, SetDutyCycle};
 use fixed::traits::ToFixed;
 
+// LCD START
+// IMPORTURI
+// use lcd1602_driver::{Builder, Display, DisplayMode};
+// use embassy_rp::i2c::I2c;
+// use embassy_rp::i2c::Config;
+// use embassy_rp::peripherals::{I2C0, PIN_20, PIN_21};
+
+// LCD END
+
+// KEYPAD FUNCTION
+#[embassy_executor::task]
+async fn scan_keypad_task(
+    mut row_pins: [Output<'static>; 4],
+    col_pins: [Input<'static>; 4],
+) {
+    let keymap: [[char; 4]; 4] = [
+        ['1', '2', '3', 'A'],
+        ['4', '5', '6', 'B'],
+        ['7', '8', '9', 'C'],
+        ['*', '0', '#', 'D'],
+    ];
+
+    loop {
+        for i in 0..4 {
+            // Setează toate rândurile sus
+            for r in row_pins.iter_mut() {
+                r.set_high();
+            }
+
+            // Activează doar rândul curent
+            row_pins[i].set_low();
+
+            for (j, col) in col_pins.iter().enumerate() {
+                if col.is_low() {
+                    info!("Tasta apăsată: {}", keymap[i][j]);
+                }
+            }
+        }
+
+        Timer::after(Duration::from_millis(50)).await;
+    }
+}
+
+
 #[embassy_executor::main]
 async fn main(_spawner: Spawner) {
     // Get a handle to the RP's peripherals.
     let peripherals = embassy_rp::init(Default::default());
 
     info!("Hello world!");
+
+    // keypad start
+
+    // Tastatură 4x4: GP7-GP10 = ROWS, GP11-GP13 + GP16 = COLS
+    let row_pins = [
+        Output::new(peripherals.PIN_7, Level::High),  // R1
+        Output::new(peripherals.PIN_8, Level::High),  // R2
+        Output::new(peripherals.PIN_9, Level::High),  // R3
+        Output::new(peripherals.PIN_10, Level::High), // R4
+    ];
+
+    let col_pins = [
+        Input::new(peripherals.PIN_11, Pull::Up), // C1
+        Input::new(peripherals.PIN_12, Pull::Up), // C2
+        Input::new(peripherals.PIN_13, Pull::Up), // C3
+        Input::new(peripherals.PIN_16, Pull::Up), // C4
+    ];
+
+    // Testare simplă: detectează orice apăsare de tastă
+   
+
+    //keypad end
+
+
+    // LCD START
+    // LCD INIT
+    // let i2c = I2c::new_blocking(
+    //     peripherals.I2C0,
+    //     peripherals.PIN_20, // SDA
+    //     peripherals.PIN_21, // SCL
+    //     Config::default(),
+    // );
+
+    // let mut lcd = Builder::new().connect_i2c(i2c, 0x27).unwrap()
+    //     .with_display_mode(DisplayMode::DisplayOn)
+    //     .with_dimensions(lcd1602_driver::Dimensions::LCD1602)
+    //     .build().unwrap();
+
+    // lcd.clear().unwrap();
+    // lcd.write_str("Hello, world!").unwrap();
+
+
+    // LCD END
 
     // BUZZER START
     let mut buzzer = Output::new(peripherals.PIN_14, Level::Low); // GP14
@@ -68,6 +158,8 @@ async fn main(_spawner: Spawner) {
     let delay = Duration::from_secs(1);
     let mut direction = true;
 
+    _spawner.spawn(scan_keypad_task(row_pins, col_pins)).unwrap();
+
     loop {
         Timer::after(delay).await;
 
@@ -79,6 +171,6 @@ async fn main(_spawner: Spawner) {
         //     servo.set_duty_cycle(min_pulse as u16);
         // }
 
-        direction = !direction;
+        // direction = !direction;
     }
 }
