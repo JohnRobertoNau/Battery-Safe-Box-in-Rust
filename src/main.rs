@@ -100,6 +100,36 @@ async fn main(_spawner: Spawner) {
     //keypad end
 
 
+    // Micro SD start
+
+    // use embedded_sdmmc::{Controller, VolumeIdx, SdMmcSpi, TimeSource, Timestamp, Mode, VolumeManager};
+    // use embassy_rp::spi::{Spi, Config as SpiConfig};
+    // use embassy_rp::peripherals::{SPI0, PIN_2, PIN_3, PIN_4, PIN_6};
+    // use embassy_rp::gpio::Output;
+    // use embassy_rp::peripherals::PIN_6 as CS_PIN;
+    // use embedded_hal::blocking::delay::DelayMs;
+    // use embedded_hal::spi::MODE_0;
+    // use embassy_time::Delay;
+
+    // struct DummyTime;
+
+    // impl TimeSource for DummyTime {
+    //     fn get_timestamp(&self) -> Timestamp {
+    //         Timestamp {
+    //             year_since_1970: 52,
+    //             zero_indexed_month: 0,
+    //             zero_indexed_day: 0,
+    //             hours: 0,
+    //             minutes: 0,
+    //             seconds: 0,
+    //         }
+    //     }
+    // }
+
+
+    // Micro sd end
+
+
     // LCD START
     // LCD INIT
     // let i2c = I2c::new_blocking(
@@ -155,6 +185,47 @@ async fn main(_spawner: Spawner) {
     
     // SERVO END
 
+
+    // SD START
+
+    // let spi = Spi::new_blocking(
+    //     peripherals.SPI0,
+    //     peripherals.PIN_2, // SCK (GP2)
+    //     peripherals.PIN_3, // MOSI (GP3)
+    //     peripherals.PIN_4, // MISO (GP4)
+    //     SpiConfig::default(),
+    // );
+
+    // let cs = Output::new(peripherals.PIN_6, Level::High); // CS (GP6)
+
+    // let mut sdmmc = SdMmcSpi::new(spi, cs);
+
+    // let mut delay = Delay;
+    // match sdmmc.acquire() {
+    //     Ok(_) => info!("SD card acquired."),
+    //     Err(e) => {
+    //         info!("Failed to acquire SD card: {:?}", defmt::Debug2Format(&e));
+    //         return;
+    //     }
+    // }
+
+    // match sdmmc.init() {
+    //     Ok(_) => info!("SD card initialized."),
+    //     Err(e) => {
+    //         info!("Failed to initialize SD card: {:?}", defmt::Debug2Format(&e));
+    //         return;
+    //     }
+    // }
+
+    // let mut controller = Controller::new(sdmmc, DummyTime);
+    // match controller.device().card_size_bytes() {
+    //     Ok(size) => info!("Card size: {} bytes", size),
+    //     Err(e) => info!("Failed to get card size: {:?}", defmt::Debug2Format(&e)),
+    // }
+
+
+    // SD END
+
     let delay = Duration::from_secs(1);
     let mut direction = true;
 
@@ -163,14 +234,14 @@ async fn main(_spawner: Spawner) {
     loop {
         Timer::after(delay).await;
 
-        // if direction {
-        //     info!("Servo la 180°");
-        //     servo.set_duty_cycle(max_pulse as u16);
-        // } else {
-        //     info!("Servo la 0°");
-        //     servo.set_duty_cycle(min_pulse as u16);
-        // }
+        if direction {
+            info!("Servo la 180°");
+            servo.set_duty_cycle(max_pulse as u16);
+        } else {
+            info!("Servo la 0°");
+            servo.set_duty_cycle(min_pulse as u16);
+        }
 
-        // direction = !direction;
+        direction = !direction;
     }
 }
