@@ -151,11 +151,27 @@ async fn main(_spawner: Spawner) {
     // LCD END
 
     // BUZZER START
-    let mut buzzer = Output::new(peripherals.PIN_14, Level::Low); // GP14
-    buzzer.set_high();
-    Timer::after(Duration::from_millis(1000)).await;
-    buzzer.set_low();
+    // Configurare PWM pentru buzzer pasiv (2kHz)
+    let mut pwm_config: PwmConfig = Default::default();
+    pwm_config.divider = 250_u32.to_fixed(); // Clock divider
+    pwm_config.top = 250; // Pentru 2kHz => 125MHz / (250 * 250) = 2kHz
+
+    let mut buzzer_pwm = Pwm::new_output_a(
+        peripherals.PWM_SLICE7,
+        peripherals.PIN_14,
+        pwm_config,
+    );
+
+    // Emitere 2 beep-uri scurte
+    for _ in 0..2 {
+        buzzer_pwm.set_duty_cycle(50); // 50% semnal sonor
+        Timer::after(Duration::from_millis(200)).await;
+
+        buzzer_pwm.set_duty_cycle(0); // tăcere
+        Timer::after(Duration::from_millis(150)).await;
+    }
     // BUZZER END
+
 
 
     // SERVO START
@@ -177,11 +193,11 @@ async fn main(_spawner: Spawner) {
     let min_pulse = (MIN_PULSE_US * servo_config.top as usize) / PERIOD_US;
     let max_pulse = (MAX_PULSE_US * servo_config.top as usize) / PERIOD_US;
 
-    let mut servo = Pwm::new_output_b(
-        peripherals.PWM_SLICE7, 
-        peripherals.PIN_15, 
-        servo_config.clone()
-    );
+    // let mut servo = Pwm::new_output_b(
+    //     peripherals.PWM_SLICE7, 
+    //     peripherals.PIN_15, 
+    //     servo_config.clone()
+    // );
     
     // SERVO END
 
@@ -232,16 +248,16 @@ async fn main(_spawner: Spawner) {
     _spawner.spawn(scan_keypad_task(row_pins, col_pins)).unwrap();
 
     loop {
-        Timer::after(delay).await;
+        // Timer::after(delay).await;
 
-        if direction {
-            info!("Servo la 180°");
-            servo.set_duty_cycle(max_pulse as u16);
-        } else {
-            info!("Servo la 0°");
-            servo.set_duty_cycle(min_pulse as u16);
-        }
+        // if direction {
+        //     info!("Servo la 180°");
+        //     servo.set_duty_cycle(max_pulse as u16);
+        // } else {
+        //     info!("Servo la 0°");
+        //     servo.set_duty_cycle(min_pulse as u16);
+        // }
 
-        direction = !direction;
+        // direction = !direction;
     }
 }
