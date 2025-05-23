@@ -77,6 +77,11 @@ async fn buzzer_beep_pwm(buzzer: &mut Pwm<'static>, top: u16, times: u8) {
     }
 }
 
+fn angle_to_pulse(angle: u8, min: usize, max: usize) -> u16 {
+    let pulse = min + ((max - min) * angle as usize / 180);
+    pulse as u16
+}
+
 #[embassy_executor::main]
 async fn main(_spawner: Spawner) {
     let peripherals = embassy_rp::init(Default::default());
@@ -115,20 +120,14 @@ async fn main(_spawner: Spawner) {
     servo_config.divider = 64_i32.to_fixed();
 
     const PERIOD_US: usize = 20_000;
-    const MIN_PULSE_US: usize = 500;
-    const MAX_PULSE_US: usize = 2500;
+    const MIN_PULSE_US: usize = 1000;
+    const MAX_PULSE_US: usize = 2000;
 
-    let _min_pulse = (MIN_PULSE_US * servo_config.top as usize) / PERIOD_US;
-    let _max_pulse = (MAX_PULSE_US * servo_config.top as usize) / PERIOD_US;
 
-    // let mut servo = Pwm::new_output_b(
-    //     peripherals.PWM_SLICE7,
-    //     peripherals.PIN_15,
-    //     servo_config.clone()
-    // );
+    let min_pulse = (MIN_PULSE_US * servo_config.top as usize) / PERIOD_US;
+    let max_pulse = (MAX_PULSE_US * servo_config.top as usize) / PERIOD_US;
 
-    let _delay = Duration::from_secs(1);
-    let _direction = true;
+    let mut servo = Pwm::new_output_b(peripherals.PWM_SLICE0, peripherals.PIN_17, servo_config.clone());
 
     _spawner.spawn(scan_keypad_task(row_pins, col_pins, sender)).unwrap();
 
@@ -163,6 +162,8 @@ async fn main(_spawner: Spawner) {
                 if pin_input == correct_pin {
                     lcd.write_str("Welcome!", &mut delay).unwrap();
                     buzzer_beep_pwm(&mut buzzer_pwm, buzzer_top, 2).await;
+                    servo.set_duty_cycle(angle_to_pulse(120, min_pulse, max_pulse));
+
                 } else {
                     lcd.write_str("Wrong PIN!", &mut delay).unwrap();
                     buzzer_beep_pwm(&mut buzzer_pwm, buzzer_top, 1).await;
@@ -178,6 +179,18 @@ async fn main(_spawner: Spawner) {
                 lcd.clear(&mut delay).unwrap();
                 lcd.write_str("Enter PIN:", &mut delay).unwrap();
             }
+            'D' => {
+            // „Închide” seiful
+                lcd.clear(&mut delay).unwrap();
+                lcd.write_str("Locked!", &mut delay).unwrap();
+                servo.set_duty_cycle(angle_to_pulse(0, min_pulse, max_pulse)); // Revine la 0°
+                Timer::after(Duration::from_secs(2)).await;
+
+                pin_input.clear();
+                lcd.clear(&mut delay).unwrap();
+                lcd.write_str("Enter PIN:", &mut delay).unwrap();
+            }
+
             c if c.is_ascii_digit() => {
                 if pin_input.len() < 8 {
                     pin_input.push(c).unwrap();
