@@ -11,29 +11,26 @@ use embassy_executor::Spawner;
 use {defmt_rtt as _, panic_probe as _};
 use embassy_rp::gpio::{Output, Level};
 
-use core::cell::RefCell;
 use defmt::*;
 
 use embassy_rp::gpio::{Input, Pull};
 use static_cell::StaticCell;
 
-
-
 mod irqs;
 
-use embassy_rp::pwm::{Config as PwmConfig, Pwm, SetDutyCycle};
+use embassy_rp::pwm::{Config as PwmConfig, Pwm};
 use fixed::traits::ToFixed;
 
 use embassy_time::{Delay, Duration, Timer};
 use embassy_rp::i2c::{I2c, Config as I2cConfig};
-use embassy_rp::peripherals::I2C0;
 use hd44780_driver::HD44780;
 
-use embassy_sync::channel::{Channel, Sender, Receiver};
+use embassy_sync::channel::{Channel, Sender};
 use embassy_sync::blocking_mutex::raw::NoopRawMutex;
 use heapless::String;
 
-// static KEYPAD_CHANNEL: Channel<NoopRawMutex, char, 8> = Channel::new();
+use embassy_rp::pwm::SetDutyCycle;
+
 static KEYPAD_CELL: StaticCell<Channel<NoopRawMutex, char, 8>> = StaticCell::new();
 
 #[embassy_executor::task]
@@ -70,6 +67,16 @@ async fn scan_keypad_task(
     }
 }
 
+async fn buzzer_beep_pwm(buzzer: &mut Pwm<'static>, top: u16, times: u8) {
+    let duty = top / 2;
+    for _ in 0..times {
+        buzzer.set_duty_cycle(duty);
+        Timer::after(Duration::from_millis(100)).await;
+        buzzer.set_duty_cycle(0);
+        Timer::after(Duration::from_millis(100)).await;
+    }
+}
+
 #[embassy_executor::main]
 async fn main(_spawner: Spawner) {
     let peripherals = embassy_rp::init(Default::default());
@@ -77,8 +84,6 @@ async fn main(_spawner: Spawner) {
     let keypad_channel = KEYPAD_CELL.init(Channel::new());
     let sender = keypad_channel.sender();
     let receiver = keypad_channel.receiver();
-
-
 
     info!("Hello world!");
 
@@ -96,10 +101,14 @@ async fn main(_spawner: Spawner) {
         Input::new(peripherals.PIN_16, Pull::Up),
     ];
 
-    let mut buzzer = Output::new(peripherals.PIN_14, Level::Low);
-    buzzer.set_high();
-    Timer::after(Duration::from_millis(1000)).await;
-    buzzer.set_low();
+    let buzzer_cfg = {
+        let mut cfg = PwmConfig::default();
+        cfg.top = 6250;
+        cfg.divider = 10_i32.to_fixed();
+        cfg
+    };
+    let buzzer_top = buzzer_cfg.top;
+    let mut buzzer_pwm = Pwm::new_output_a(peripherals.PWM_SLICE7, peripherals.PIN_14, buzzer_cfg);
 
     let mut servo_config: PwmConfig = Default::default();
     servo_config.top = 0xB71A;
@@ -109,8 +118,8 @@ async fn main(_spawner: Spawner) {
     const MIN_PULSE_US: usize = 500;
     const MAX_PULSE_US: usize = 2500;
 
-    let min_pulse = (MIN_PULSE_US * servo_config.top as usize) / PERIOD_US;
-    let max_pulse = (MAX_PULSE_US * servo_config.top as usize) / PERIOD_US;
+    let _min_pulse = (MIN_PULSE_US * servo_config.top as usize) / PERIOD_US;
+    let _max_pulse = (MAX_PULSE_US * servo_config.top as usize) / PERIOD_US;
 
     // let mut servo = Pwm::new_output_b(
     //     peripherals.PWM_SLICE7,
@@ -118,10 +127,9 @@ async fn main(_spawner: Spawner) {
     //     servo_config.clone()
     // );
 
-    let delay = Duration::from_secs(1);
-    let mut direction = true;
+    let _delay = Duration::from_secs(1);
+    let _direction = true;
 
-    let receiver = keypad_channel.receiver();
     _spawner.spawn(scan_keypad_task(row_pins, col_pins, sender)).unwrap();
 
     let scl = peripherals.PIN_21;
@@ -147,16 +155,19 @@ async fn main(_spawner: Spawner) {
     let correct_pin = "1234";
 
     loop {
-         let key = receiver.receive().await;
+        let key = receiver.receive().await;
 
         match key {
             '#' => {
                 lcd.clear(&mut delay).unwrap();
                 if pin_input == correct_pin {
                     lcd.write_str("Welcome!", &mut delay).unwrap();
+                    buzzer_beep_pwm(&mut buzzer_pwm, buzzer_top, 2).await;
                 } else {
                     lcd.write_str("Wrong PIN!", &mut delay).unwrap();
+                    buzzer_beep_pwm(&mut buzzer_pwm, buzzer_top, 1).await;
                 }
+
                 pin_input.clear();
                 Timer::after(Duration::from_secs(2)).await;
                 lcd.clear(&mut delay).unwrap();
