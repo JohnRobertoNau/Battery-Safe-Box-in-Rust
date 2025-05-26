@@ -80,6 +80,7 @@ The `main` function initializes all peripherals (GPIO, PWM, I2C, SPI, LCD, SD ca
 .
 ├── Cargo.toml
 ├── diagram_software.png
+├── diagram_block.png
 ├── README.md
 ├── build.rs
 ├── cyw43-firmware
