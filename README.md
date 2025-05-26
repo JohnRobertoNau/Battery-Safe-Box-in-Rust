@@ -80,6 +80,7 @@ The `main` function initializes all peripherals (GPIO, PWM, I2C, SPI, LCD, SD ca
 ```txt
 .
 ├── Cargo.toml
+├── diagram_software.png
 ├── README.md
 ├── build.rs
 ├── cyw43-firmware
@@ -144,8 +145,6 @@ The kicad_schematic folder contains the circuit schematic and layout files for t
 and `embedded-hal` more complex routines.
 - `cyw43-firmware` contains the firmware for the WiFi and BLE chip. It is already loaded by the `init_wifi` function
 from the `embassy-lab-utils` crate.
-
-To better understand how Rust Embedded projects are set up, please read the [debug lab](https://pmrust.pages.upb.ro/docs/acs_cc/lab/01).
 
 ## How to build and run
 
