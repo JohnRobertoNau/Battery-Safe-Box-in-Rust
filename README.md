@@ -1,4 +1,3 @@
-=======
 ## Battery Safe Box
 
 ![PMRust Lab logo](https://gitlab.cs.pub.ro/pmrust/pmrust.pages.upb.ro/-/raw/main/website/static/img/logo.svg?ref_type=heads)
